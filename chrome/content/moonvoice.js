@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 var MoonVoice = {
-  VERSION: "1.0.0b1",
+  VERSION: "1.0.0b2",
   ENDPOINT: "https://tts.webextools.com/tts",
+  MAX_RETRIES: 2,
+  RETRY_INITIAL_DELAY_MS: 1000,
   _button: null,
   _contextMenu: null,
   _audio: null,
@@ -1112,10 +1114,44 @@ var MoonVoice = {
             return;
           }
 
-          if (retryable && attempt < 1) {
+          if (retryable && attempt < self.MAX_RETRIES) {
+            var nextAttempt = attempt + 1;
+            var retryDelay = self.RETRY_INITIAL_DELAY_MS * Math.pow(2, attempt);
+            var retryTimer = null;
+            var retryHandle = {
+              abort: function() {
+                if (retryTimer !== null) {
+                  try { window.clearTimeout(retryTimer); } catch (e) {}
+                  retryTimer = null;
+                }
+                if (self._activeRequests[index] === retryHandle) {
+                  self._activeRequests[index] = null;
+                }
+                reject(new Error("Cancelled"));
+              }
+            };
+            self._activeRequests[index] = retryHandle;
             self._log("RETRY | chunk " + (index + 1) +
-              " | attempt " + (attempt + 2));
-            window.setTimeout(function() { send(attempt + 1); }, 800);
+              " | attempt " + (nextAttempt + 1) + "/" + (self.MAX_RETRIES + 1) +
+              " | waiting " + retryDelay + " ms");
+            try {
+              retryTimer = window.setTimeout(function() {
+                retryTimer = null;
+                if (self._activeRequests[index] === retryHandle) {
+                  self._activeRequests[index] = null;
+                }
+                if (token !== self._runToken) {
+                  reject(new Error("Cancelled"));
+                  return;
+                }
+                send(nextAttempt);
+              }, retryDelay);
+            } catch (timerError) {
+              if (self._activeRequests[index] === retryHandle) {
+                self._activeRequests[index] = null;
+              }
+              reject(err);
+            }
           } else {
             reject(err);
           }

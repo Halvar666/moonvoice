@@ -2,9 +2,9 @@
 
 **Multilingual text-to-speech for Pale Moon.**
 
-MoonVoice reads selected text or the readable content of the current page. It uses the MS Edge TTS-compatible service at  for speech synthesis and can fall back to the browser's Web Speech API when available.
+MoonVoice reads selected text or the readable content of the current page. It uses the MS Edge TTS-compatible service for speech synthesis and can fall back to the browser's Web Speech API when available.
 
-> **Public beta:** 1.0.0b1. This is the first public beta release. Feedback and bug reports are welcome; please include the relevant diagnostic log when reporting reproducible problems.
+> **Public beta:** 1.0.0b2. This is the second public beta release. Feedback and bug reports are welcome; please include the relevant diagnostic log when reporting reproducible problems.
 
 ## Features
 
@@ -13,6 +13,7 @@ MoonVoice reads selected text or the readable content of the current page. It us
 - 322 voice entries covering 76 languages.
 - English automatic voice selection defaults to `en-US-BrianNeural`.
 - Text is split into manageable blocks and synthesized with background prefetch to reduce pauses.
+- Temporary Edge TTS request failures are retried up to two additional times with exponential backoff before fallback.
 - Pause, resume and stop controls.
 - Web Speech API fallback when Edge TTS fails and the browser provides a usable speech synthesis implementation.
 - Toolbar menu and page context-menu commands.

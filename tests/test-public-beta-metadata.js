@@ -7,17 +7,19 @@ const manifest = fs.readFileSync(root + '/install.rdf', 'utf8');
 const core = fs.readFileSync(root + '/chrome/content/moonvoice.js', 'utf8');
 const readme = fs.readFileSync(root + '/README.md', 'utf8');
 const changelog = fs.readFileSync(root + '/CHANGELOG.md', 'utf8');
-const release = fs.readFileSync(root + '/release-notes-1.0.0b1.md', 'utf8');
+const release = fs.readFileSync(root + '/release-notes-1.0.0b2.md', 'utf8');
 const overlay = fs.readFileSync(root + '/chrome/content/overlay.xul', 'utf8');
 const privacy = fs.readFileSync(root + '/PRIVACY.md', 'utf8');
 const build = fs.readFileSync(root + '/tools/build.py', 'utf8');
 
-assert(manifest.includes('<em:version>1.0.0b1</em:version>'));
-assert(core.includes('VERSION: "1.0.0b1"'));
-assert(readme.includes('Public beta:** 1.0.0b1'));
-assert(changelog.includes('## 1.0.0b1 – first public beta'));
-assert(release.includes('# MoonVoice 1.0.0b1 – first public beta'));
-assert(!/tts\\.webextools\\.org/i.test(release),
+assert(manifest.includes('<em:version>1.0.0b2</em:version>'));
+assert(core.includes('VERSION: "1.0.0b2"'));
+assert(readme.includes('Public beta:** 1.0.0b2'));
+assert(changelog.includes('## 1.0.0b2 – Edge TTS retry handling'));
+assert(release.includes('# MoonVoice 1.0.0b2 – Edge TTS reliability update'));
+assert(release.includes('two additional times'));
+assert(release.includes('1 second and 2 seconds'));
+assert(!/tts\.webextools\.org/i.test(release),
   'the unofficial service endpoint must not be named in public release notes');
 assert(overlay.includes('label="Diagnostic log…"'));
 assert(overlay.includes('MoonVoice.openLog()'));

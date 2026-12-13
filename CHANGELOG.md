@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0b2 – Edge TTS retry handling
+
+- Improved resilience to temporary speech-service failures with up to two additional retries per text chunk.
+- Added exponential retry delays of 1 and 2 seconds before falling back to the Web Speech API.
+- Retry timers are cancelled when reading is stopped, preventing delayed requests after cancellation.
+- Successful audio chunks are never requested again; retries apply only to failed requests that returned no audio.
+- Updated release metadata to 1.0.0b2.
+
 ## 1.0.0b1 – first public beta
 
 - First public beta release of MoonVoice for Pale Moon, based on the verified 0.1.0a38 clean build.
