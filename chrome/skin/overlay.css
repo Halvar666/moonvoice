@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * Toolbar icon sizing follows the native Pale Moon theme conventions.
+ * The Windows default theme uses compact 16px toolbar icons; other
+ * platforms retain the 24px icon used by MoonVoice on Linux.
+ *
+ * Use appropriately sized image assets rather than scaling a 64px image
+ * inside a theme-specific toolbarbutton box.
+ */
+#moonvoice-toolbar-button {
+  list-style-image: url("chrome://moonvoice/skin/moonvoice-24.png");
+}
+
+@media (-moz-windows-default-theme) {
+  #moonvoice-toolbar-button {
+    list-style-image: url("chrome://moonvoice/skin/moonvoice-16.png");
+  }
+}

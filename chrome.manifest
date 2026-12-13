@@ -1,0 +1,4 @@
+content moonvoice chrome/content/
+overlay chrome://browser/content/browser.xul chrome://moonvoice/content/overlay.xul
+skin moonvoice classic/1.0 chrome/skin/
+style chrome://browser/content/browser.xul chrome://moonvoice/skin/overlay.css

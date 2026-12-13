@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<RDF xmlns="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+     xmlns:em="http://www.mozilla.org/2004/em-rdf#">
+  <Description about="urn:mozilla:install-manifest">
+    <em:id>moonvoice@halvar666</em:id>
+    <em:name>MoonVoice</em:name>
+    <em:version>1.0.0b1</em:version>
+    <em:creator>Halvar666</em:creator>
+    <em:description>Multilingual text-to-speech for Pale Moon using Edge TTS with Web Speech API fallback.</em:description>
+    <em:type>2</em:type>
+    <em:iconURL>chrome://moonvoice/skin/moonvoice-32.png</em:iconURL>
+    <em:icon64URL>chrome://moonvoice/skin/moonvoice-64.png</em:icon64URL>
+    <em:license>GPL-3.0-only</em:license>
+    <em:targetApplication>
+      <Description>
+        <em:id>{8de7fcbb-c55c-4fbe-bfc5-fc555c87dbc4}</em:id>
+        <em:minVersion>32.1.0</em:minVersion>
+        <em:maxVersion>35.*</em:maxVersion>
+      </Description>
+    </em:targetApplication>
+  </Description>
+</RDF>

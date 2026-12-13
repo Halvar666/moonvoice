@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<?xml-stylesheet href="chrome://moonvoice/skin/log.css" type="text/css"?>
+<dialog id="moonvoice-log"
+        title="MoonVoice – Diagnostics"
+        buttons="accept"
+        width="780" height="520"
+        xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+        onload="MoonVoiceLog.init();"
+        style="background-color: #ebe9d7; color: #202020;">
+  <script type="application/javascript" src="chrome://moonvoice/content/locale.js"/>
+  <script type="application/javascript" src="chrome://moonvoice/content/log.js"/>
+  <vbox flex="1" style="padding: 8px; background-color: #ebe9d7;">
+    <textbox id="moonvoice-log-text" multiline="true" readonly="true" flex="1" style="font-family: monospace;"/>
+    <hbox pack="end" style="background-color: #ebe9d7; padding-top: 4px;">
+      <button id="moonvoice-log-copy" label="Copy log" oncommand="MoonVoiceLog.copy();"/>
+    </hbox>
+  </vbox>
+</dialog>

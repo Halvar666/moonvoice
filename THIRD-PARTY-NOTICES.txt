@@ -1,0 +1,22 @@
+Voice catalogue data
+--------------------
+The file chrome/content/voices.js contains the bundled Microsoft Edge Neural
+voice identifiers, display names, languages and regions. This catalogue data
+was derived from the user-provided MS Edge TTS Text to Speech extension,
+version 1.4.0, which the project author identified as MPL-2.0 licensed.
+The catalogue is data; no TTS engine implementation from that extension is
+included. The file is marked SPDX-License-Identifier: MPL-2.0. See
+licenses/MPL-2.0.txt.
+
+External TTS service
+--------------------
+Audio synthesis requests are sent to https://tts.webextools.com/tts.
+This service is not operated by the MoonVoice author. Its operator, privacy
+practices, retention policy, limits and service continuity have not been
+independently verified. See PRIVACY.md.
+
+Read Aloud reference
+-------------------
+Read Aloud 1.86.1 was inspected as a design and architecture reference for
+article reading, text chunking and playback prefetch. No Read Aloud source file
+is included in MoonVoice. Its source is not a runtime dependency.

@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<overlay id="moonvoice-browser-overlay"
+         xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul">
+  <script type="application/javascript" src="chrome://moonvoice/content/locale.js"/>
+  <script type="application/javascript" src="chrome://moonvoice/content/voices.js"/>
+  <script type="application/javascript" src="chrome://moonvoice/content/moonvoice.js"/>
+  <script type="application/javascript" src="chrome://moonvoice/content/popup-preferences.js"/>
+
+  <popupset id="mainPopupSet">
+    <panel id="moonvoice-preferences-panel"
+           type="arrow"
+           orient="vertical"
+           width="360"
+           onpopupshowing="if (event.target === this) { MoonVoice._log('Preferences panel: popupshowing'); MoonVoicePrefsPanel.init(); }"
+           onpopupshown="if (event.target === this) { MoonVoice._log('Preferences panel: popupshown'); }"
+           onpopuphidden="if (event.target === this) { MoonVoicePrefsPanel.onPopupHidden(); MoonVoice._log('Preferences panel: popuphidden'); }">
+      <vbox flex="1" style="padding: 10px; min-width: 0;" align="stretch">
+        <description id="moonvoice-pref-title"
+                     style="font-weight: bold; margin-bottom: 8px;"
+                     value="Voice output"/>
+        <grid style="margin-bottom: 6px;">
+          <columns>
+            <column/>
+            <column flex="1"/>
+          </columns>
+          <rows>
+            <row align="center">
+              <label id="moonvoice-ui-language-label"
+                     value="Interface language:"
+                     control="moonvoice-ui-language"/>
+              <menulist id="moonvoice-ui-language"
+                        flex="1"
+                        sizetopopup="pref">
+                <menupopup>
+                  <menuitem label="English" value="en"
+                            oncommand="MoonVoicePrefsPanel.onUiLanguageChanged('en', this);"/>
+                  <menuitem label="Čeština" value="cs"
+                            oncommand="MoonVoicePrefsPanel.onUiLanguageChanged('cs', this);"/>
+                  <menuitem label="Deutsch" value="de"
+                            oncommand="MoonVoicePrefsPanel.onUiLanguageChanged('de', this);"/>
+                  <menuitem label="Français" value="fr"
+                            oncommand="MoonVoicePrefsPanel.onUiLanguageChanged('fr', this);"/>
+                  <menuitem label="Español" value="es"
+                            oncommand="MoonVoicePrefsPanel.onUiLanguageChanged('es', this);"/>
+                  <menuitem label="Italiano" value="it"
+                            oncommand="MoonVoicePrefsPanel.onUiLanguageChanged('it', this);"/>
+                </menupopup>
+              </menulist>
+            </row>
+          </rows>
+        </grid>
+        <hbox align="start" style="margin-bottom: 6px;">
+          <checkbox id="moonvoice-auto-voice"
+                    oncommand="MoonVoicePrefsPanel.updateDisabled();"/>
+          <label id="moonvoice-auto-voice-label"
+                 control="moonvoice-auto-voice"
+                 style="width: 310px; white-space: pre-wrap;">Automatically select a voice based on the page language</label>
+        </hbox>
+        <grid>
+          <columns>
+            <column/>
+            <column flex="1"/>
+          </columns>
+          <rows>
+            <row align="center">
+              <label id="moonvoice-language-label"
+                     value="Voice language:"
+                     control="moonvoice-language"/>
+              <menulist id="moonvoice-language"
+                        flex="1"
+                        oncommand="MoonVoicePrefsPanel.onLanguageChanged();">
+                <menupopup onpopupshowing="MoonVoicePrefsPanel.populateLanguages();"/>
+              </menulist>
+            </row>
+            <row align="center">
+              <label id="moonvoice-voice-label"
+                     value="Voice:"
+                     control="moonvoice-voice"/>
+              <menulist id="moonvoice-voice"
+                        flex="1"
+                        oncommand="MoonVoicePrefsPanel.onVoiceChanged();">
+                <menupopup onpopupshowing="MoonVoicePrefsPanel.populateVoicesForCurrentLanguage();"/>
+              </menulist>
+            </row>
+          </rows>
+        </grid>
+        <separator class="thin"/>
+        <description id="moonvoice-pref-status"
+                     style="width: 320px; white-space: pre-wrap; color: Gray;"/>
+        <description id="moonvoice-pref-lazy"
+                     style="width: 320px; white-space: pre-wrap; color: Gray;">Language and voice lists load when their menus are opened.</description>
+        <description id="moonvoice-pref-privacy"
+                     style="width: 320px; white-space: pre-wrap; color: Gray;">Edge TTS sends text to tts.webextools.com. Avoid sensitive content.</description>
+        <description id="moonvoice-pref-next"
+                     style="width: 320px; white-space: pre-wrap; margin-top: 6px;">More synthesis options will be added in a later version.</description>
+        <hbox class="pref-button-row" pack="end" align="center"
+              style="padding-top: 10px;">
+          <button id="moonvoice-cancel"
+                  label="Cancel"
+                  oncommand="MoonVoicePrefsPanel.cancel();"/>
+          <button id="moonvoice-save"
+                  label="Save"
+                  default="true"
+                  oncommand="MoonVoicePrefsPanel.saveAndClose();"/>
+        </hbox>
+      </vbox>
+    </panel>
+  </popupset>
+  <toolbarpalette id="BrowserToolbarPalette">
+    <toolbarbutton id="moonvoice-toolbar-button"
+                   class="toolbarbutton-1 chromeclass-toolbar-additional"
+                   type="menu-button"
+                   label="MoonVoice"
+                   tooltiptext="MoonVoice – read the page or selection; open the arrow for controls"
+                   oncommand="MoonVoice.onToolbarCommand();">
+      <menupopup id="moonvoice-toolbar-menu"
+                 onpopupshowing="MoonVoice._onToolbarMenuShowing();">
+        <menuitem id="moonvoice-menu-read-page"
+                  label="Read page"
+                  oncommand="event.stopPropagation(); MoonVoice.readPage();"/>
+        <menuitem id="moonvoice-menu-read-selection"
+                  label="Read selected text"
+                  oncommand="event.stopPropagation(); MoonVoice.readSelection();"/>
+        <menuseparator/>
+        <menuitem id="moonvoice-menu-pause"
+                  label="Pause reading"
+                  oncommand="event.stopPropagation(); MoonVoice.togglePause();"/>
+        <menuitem id="moonvoice-menu-stop"
+                  label="Stop reading"
+                  oncommand="event.stopPropagation(); MoonVoice.stop();"/>
+        <menuseparator/>
+        <menuitem id="moonvoice-menu-preferences"
+                  label="MoonVoice settings…"
+                  oncommand="event.stopPropagation(); MoonVoice._log('Preferences menu command received'); MoonVoice.openPreferences();"/>
+        <menuitem id="moonvoice-menu-log"
+                  label="Diagnostic log…"
+                  oncommand="event.stopPropagation(); MoonVoice.openLog();"/>
+      </menupopup>
+    </toolbarbutton>
+  </toolbarpalette>
+
+  <popup id="contentAreaContextMenu">
+    <menuitem id="moonvoice-context-read-selection"
+              label="MoonVoice: Read selected text"
+              insertbefore="context-back"
+              oncommand="MoonVoice.readSelection();"/>
+    <menuitem id="moonvoice-context-read-page"
+              label="MoonVoice: Read page"
+              insertbefore="context-back"
+              oncommand="MoonVoice.readPage();"/>
+    <menuitem id="moonvoice-context-stop"
+              label="MoonVoice: Stop reading"
+              insertbefore="context-back"
+              oncommand="MoonVoice.stop();"/>
+    <menuseparator id="moonvoice-context-separator" insertafter="moonvoice-context-stop"/>
+    <menuitem id="moonvoice-context-preferences"
+              label="MoonVoice: Settings…"
+              insertafter="moonvoice-context-separator"
+              oncommand="MoonVoice.openPreferences();"/>
+  </popup>
+</overlay>

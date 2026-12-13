@@ -1,0 +1,29 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/*
+ * MoonVoice diagnostic window
+ * Explicit opaque client-area surfaces prevent wallpaper bleed-through
+ * on platforms/themes where an unstyled XUL dialog is transparent.
+ */
+#moonvoice-log {
+  background-color: #ebe9d7 !important;
+  color: #202020 !important;
+  opacity: 1 !important;
+}
+
+#moonvoice-log > vbox,
+#moonvoice-log > vbox > hbox,
+#moonvoice-log .dialog-button-box {
+  background-color: #ebe9d7 !important;
+  opacity: 1 !important;
+}
+
+#moonvoice-log-text {
+  background-color: #ebe9d7 !important;
+  color: #202020 !important;
+  opacity: 1 !important;
+}
+
+#moonvoice-log-copy,
+#moonvoice-log .dialog-button-box > button {
+  opacity: 1 !important;
+}
