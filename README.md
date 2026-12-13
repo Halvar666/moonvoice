@@ -2,7 +2,7 @@
 
 **Multilingual text-to-speech for Pale Moon.**
 
-MoonVoice reads selected text or the readable content of the current page. It uses the Edge TTS-compatible service at `tts.webextools.com` for speech synthesis and can fall back to the browser's Web Speech API when available.
+MoonVoice reads selected text or the readable content of the current page. It uses the MS Edge TTS-compatible service at  for speech synthesis and can fall back to the browser's Web Speech API when available.
 
 > **Public beta:** 1.0.0b1. This is the first public beta release. Feedback and bug reports are welcome; please include the relevant diagnostic log when reporting reproducible problems.
 
