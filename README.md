@@ -50,7 +50,7 @@ The language and voice lists are populated when their menus are opened, rather t
 
 When direct Edge TTS is used, MoonVoice sends the text being read directly over a secure WebSocket connection to Microsoft's Edge TTS endpoint:
 
-`wss://api.msedgeservices.com/tts/cognitiveservices/websocket/v1`
+`wss://api.msedgeservices.com
 
 There is no MoonVoice-operated server or third-party TTS proxy in this request path. The request also includes the selected voice, speech parameters and Edge Read Aloud protocol metadata. The Edge-compatible User-Agent override is limited to this WebSocket request; Pale Moon's global User-Agent is not changed.
 
