@@ -8,6 +8,7 @@ import hashlib
 import json
 import re
 import shutil
+import stat
 import sys
 import zipfile
 import xml.etree.ElementTree as ET
@@ -22,6 +23,7 @@ RUNTIME_FILES = [
     "chrome/content/locale.js",
     "chrome/content/log.js",
     "chrome/content/log.xul",
+    "chrome/content/edge-tts.js",
     "chrome/content/moonvoice.js",
     "chrome/content/overlay.xul",
     "chrome/content/popup-preferences.js",
@@ -33,6 +35,7 @@ RUNTIME_FILES = [
     "chrome/skin/moonvoice-48.png",
     "chrome/skin/moonvoice-64.png",
     "chrome/skin/overlay.css",
+    "licenses/LGPL-3.0.txt",
     "licenses/MPL-2.0.txt",
 ]
 RUNTIME_DIRS = [
@@ -59,7 +62,8 @@ def write_zip_file(archive: zipfile.ZipFile, path: Path, arcname: str) -> None:
     info = zipfile.ZipInfo(arcname, ZIP_TIME)
     info.compress_type = zipfile.ZIP_DEFLATED
     info.create_system = 3
-    info.external_attr = 0o100644 << 16
+    mode = stat.S_IFREG | (path.stat().st_mode & 0o777)
+    info.external_attr = mode << 16
     archive.writestr(info, path.read_bytes())
 
 
@@ -104,6 +108,16 @@ def main() -> int:
         raise SystemExit("install.rdf and MoonVoice.VERSION do not match")
     if "<em:optionsURL>" in manifest_text or "<em:optionsType>" in manifest_text:
         raise SystemExit("Obsolete options-window metadata is still present")
+    runtime_text = "\n".join(
+        (root / rel).read_text(encoding="utf-8")
+        for rel in ("chrome/content/moonvoice.js", "chrome/content/edge-tts.js",
+                    "chrome/content/overlay.xul", "chrome/content/locale.js")
+    )
+    if "tts.webextools.org" in runtime_text:
+        raise SystemExit("Obsolete third-party TTS proxy reference remains in runtime files")
+    core_text = (root / "chrome/content/moonvoice.js").read_text(encoding="utf-8")
+    if "XMLHttpRequest" in core_text or "fetch(" in core_text or "fetchFunction" in core_text:
+        raise SystemExit("Obsolete HTTP proxy transport remains in the core controller")
     if (root / "chrome/content/preferences.xul").exists() or (root / "chrome/content/preferences.js").exists():
         raise SystemExit("Obsolete placeholder preferences files are still present")
 
@@ -147,9 +161,12 @@ def main() -> int:
         if bad:
             raise SystemExit("Source ZIP CRC failure: " + bad)
         names = set(archive.namelist())
-        for required in ("README.md", "BUILDING.md", "CREDITS.md", "PRIVACY.md", "build.sh", "tools/build.py"):
+        for required in ("README.md", "BUILDING.md", "CREDITS.md", "PRIVACY.md", "build.sh", "tools/build.py", "licenses/LGPL-3.0.txt"):
             if f"MoonVoice-{version}/{required}" not in names:
                 raise SystemExit("Source archive missing " + required)
+        build_info = archive.getinfo(f"MoonVoice-{version}/build.sh")
+        if ((build_info.external_attr >> 16) & 0o111) == 0:
+            raise SystemExit("Source archive build.sh is not executable")
 
     sums = dist / "SHA256SUMS"
     sums.write_text(

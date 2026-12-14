@@ -9,7 +9,7 @@ const sandbox = {
   navigator: { userAgent: 'MoonVoice splitter test' },
   Components: { classes: {}, interfaces: {}, utils: { reportError() {} } },
   Promise, Array, Object, String, Math, Date, RegExp, Error, Blob,
-  URL, XMLHttpRequest: function() {}
+  URL
 };
 vm.runInNewContext(source, sandbox, {filename: 'moonvoice.js'});
 const mv = sandbox.MoonVoice;

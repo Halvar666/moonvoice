@@ -8,12 +8,24 @@ The catalogue is data; no TTS engine implementation from that extension is
 included. The file is marked SPDX-License-Identifier: MPL-2.0. See
 licenses/MPL-2.0.txt.
 
-External TTS service
---------------------
-Audio synthesis requests are sent to https://tts.webextools.com/tts.
-This service is not operated by the MoonVoice author. Its operator, privacy
-practices, retention policy, limits and service continuity have not been
-independently verified. See PRIVACY.md.
+Edge TTS token-generation algorithm
+-----------------------------------
+The Sec-MS-GEC v2 token-generation code in chrome/content/edge-tts.js is a
+JavaScript port of the verified algorithm used by rany2/edge-tts:
+https://github.com/rany2/edge-tts
+The upstream project licenses its non-SRT implementation under LGPL-3.0.
+The MoonVoice port is distributed as part of this GPL-3.0-only application.
+A copy of LGPL-3.0 is included at licenses/LGPL-3.0.txt.
+
+Microsoft Edge TTS service
+--------------------------
+Speech synthesis requests are sent directly to the Microsoft Edge TTS
+WebSocket endpoint:
+wss://api.msedgeservices.com/tts/cognitiveservices/websocket/v1
+MoonVoice does not operate or use an intermediate third-party TTS proxy.
+The endpoint and Edge Read Aloud-compatible protocol are undocumented and
+may change. This integration is not an official Microsoft developer API.
+See PRIVACY.md for the data-transmission disclosure.
 
 Read Aloud reference
 -------------------

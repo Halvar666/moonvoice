@@ -1,14 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 var MoonVoice = {
-  VERSION: "1.0.0b2",
-  ENDPOINT: "https://tts.webextools.com/tts",
-  MAX_RETRIES: 2,
-  RETRY_INITIAL_DELAY_MS: 1000,
+  VERSION: "1.0.0b3",
   _button: null,
   _contextMenu: null,
   _audio: null,
   _state: "stopped",
-  _engine: "edge",
+  _engine: "direct-edge",
   _running: false,
   _paused: false,
   _runToken: 0,
@@ -52,9 +49,9 @@ var MoonVoice = {
     this._registerTabCloseListener();
     this._log("MoonVoice " + this.VERSION + " initialized");
     this._log("User-Agent | " + navigator.userAgent);
-    this._log("Endpoint | " + this.ENDPOINT);
+    this._log("Endpoint | " + MoonVoiceEdgeTTS.ENDPOINT_BASE);
     this._log("Voice catalogue | " + (typeof MoonVoiceVoices !== "undefined" ? MoonVoiceVoices.length : 0) + " voices");
-    this._log("Engine | Edge TTS; Web Speech API fallback");
+    this._log("Engine | Direct Microsoft Edge TTS WebSocket; Web Speech API fallback");
     try {
       if (typeof MoonVoiceLocale !== "undefined") MoonVoiceLocale.init();
     } catch (localeError) {
@@ -1002,14 +999,21 @@ var MoonVoice = {
     this._queueSource = source || "unknown";
     this._running = true;
     this._paused = false;
-    this._engine = "edge";
+    this._engine = "direct-edge";
     this._voice = this._chooseVoice();
     this._log("QUEUE START | source=" + source + " | " + text.length + " characters | " + this._chunks.length + " chunks | target=" + limit + " characters");
     this._log("BLOCK SIZES | " + this._chunks.map(function(x) { return x.length; }).join(", "));
     this._log("VOICE | " + this._voice.shortName + " | language=" + this._pageLang + " | rate=" + this._getIntPref("rate",0) + "% | pitch=" + this._getIntPref("pitch",0) + "Hz | volume=" + this._getIntPref("volume",0) + "%");
     this._setState("loading", "Načítám první blok…");
     var self = this;
-    this._requestChunk(0, token).then(function(blob) {
+    var firstChunkRequest = this._requestChunk(0, token);
+    // Queue the next block immediately while the first is being synthesized.
+    // The single-session transport sends it as soon as the current turn ends,
+    // keeping synthesis ahead of playback without opening another handshake.
+    if (this._chunks.length > 1) {
+      this._requestChunk(1, token).catch(function() {});
+    }
+    firstChunkRequest.then(function(blob) {
       if (token !== self._runToken) return;
       self._startAudio(0, blob, token);
     }).catch(function(err) {
@@ -1024,303 +1028,22 @@ var MoonVoice = {
     if (this._chunkPromises[index]) return this._chunkPromises[index];
 
     var text = this._chunks[index];
-    var rate = this._getIntPref("rate", 0);
-    var pitch = this._getIntPref("pitch", 0);
-    var volume = this._getIntPref("volume", 0);
-    function signed(value, suffix) { return (value >= 0 ? "+" : "") + value + suffix; }
-
-    var payload = JSON.stringify({
+    var request = MoonVoiceEdgeTTS.createRequest(this, index, token, {
       text: text,
-      voice: this._voice.shortName,
-      rate: signed(rate, "%"),
-      pitch: signed(pitch, "Hz"),
-      volume: signed(volume, "%")
+      voice: this._voice,
+      rate: this._getIntPref("rate", 0),
+      pitch: this._getIntPref("pitch", 0),
+      volume: this._getIntPref("volume", 0)
     });
+    this._activeRequests[index] = request;
+    this._log("REQUEST | chunk " + (index + 1) + "/" + this._chunks.length +
+      " | " + text.length + " characters | direct XPCOM WebSocket");
 
-    var fetchFunction = null;
-    try {
-      if (window && typeof window.fetch === "function") fetchFunction = window.fetch;
-    } catch (e) {}
-    if (!fetchFunction) {
-      try { if (typeof fetch === "function") fetchFunction = fetch; } catch (e2) {}
-    }
-
-    self._log("REQUEST | chunk " + (index + 1) + "/" + self._chunks.length +
-      " | " + text.length + " characters");
-    self._log("REQUEST TRANSPORT | " + (fetchFunction ? "Fetch API" : "XMLHttpRequest fallback") +
-      " | payload=" + payload.length + " characters");
-
-    this._chunkPromises[index] = new Promise(function(resolve, reject) {
-      function decodeErrorBody(buffer) {
-        try {
-          var bytes = new Uint8Array(buffer);
-          if (typeof TextDecoder !== "undefined") {
-            return new TextDecoder("utf-8").decode(bytes).replace(/\s+/g, " ").slice(0, 240);
-          }
-          var value = "";
-          for (var i = 0; i < Math.min(bytes.length, 240); i++) {
-            value += String.fromCharCode(bytes[i]);
-          }
-          return value.replace(/\s+/g, " ");
-        } catch (e) { return ""; }
-      }
-
-      function send(attempt) {
-        if (token !== self._runToken) {
-          reject(new Error("Cancelled"));
-          return;
-        }
-
-        var attemptStarted = Date.now();
-        var settled = false;
-        var timeoutId = null;
-        var controller = null;
-        var xhr = null;
-
-        var activeHandle = {
-          abort: function() {
-            try {
-              if (timeoutId !== null) window.clearTimeout(timeoutId);
-            } catch (e) {}
-            try {
-              if (controller) controller.abort();
-              else if (xhr) xhr.abort();
-            } catch (e2) {}
-          }
-        };
-        self._activeRequests[index] = activeHandle;
-
-        function clearTimer() {
-          if (timeoutId !== null) {
-            try { window.clearTimeout(timeoutId); } catch (e) {}
-            timeoutId = null;
-          }
-        }
-
-        function clearActive() {
-          if (self._activeRequests[index] === activeHandle) {
-            self._activeRequests[index] = null;
-          }
-        }
-
-        function fail(err, retryable) {
-          if (settled) return;
-          settled = true;
-          clearTimer();
-          clearActive();
-
-          if (token !== self._runToken) {
-            reject(new Error("Cancelled"));
-            return;
-          }
-
-          if (retryable && attempt < self.MAX_RETRIES) {
-            var nextAttempt = attempt + 1;
-            var retryDelay = self.RETRY_INITIAL_DELAY_MS * Math.pow(2, attempt);
-            var retryTimer = null;
-            var retryHandle = {
-              abort: function() {
-                if (retryTimer !== null) {
-                  try { window.clearTimeout(retryTimer); } catch (e) {}
-                  retryTimer = null;
-                }
-                if (self._activeRequests[index] === retryHandle) {
-                  self._activeRequests[index] = null;
-                }
-                reject(new Error("Cancelled"));
-              }
-            };
-            self._activeRequests[index] = retryHandle;
-            self._log("RETRY | chunk " + (index + 1) +
-              " | attempt " + (nextAttempt + 1) + "/" + (self.MAX_RETRIES + 1) +
-              " | waiting " + retryDelay + " ms");
-            try {
-              retryTimer = window.setTimeout(function() {
-                retryTimer = null;
-                if (self._activeRequests[index] === retryHandle) {
-                  self._activeRequests[index] = null;
-                }
-                if (token !== self._runToken) {
-                  reject(new Error("Cancelled"));
-                  return;
-                }
-                send(nextAttempt);
-              }, retryDelay);
-            } catch (timerError) {
-              if (self._activeRequests[index] === retryHandle) {
-                self._activeRequests[index] = null;
-              }
-              reject(err);
-            }
-          } else {
-            reject(err);
-          }
-        }
-
-        function acceptAudio(buffer, contentType, elapsed) {
-          if (settled) return;
-          if (token !== self._runToken) {
-            settled = true;
-            clearTimer();
-            clearActive();
-            reject(new Error("Cancelled"));
-            return;
-          }
-
-          var bytes = buffer ? buffer.byteLength : 0;
-          self._log("DATA | chunk " + (index + 1) + " | " + bytes +
-            " B | attempt " + (attempt + 1) + " | " + elapsed + " ms");
-
-          if (!bytes) {
-            fail(new Error("Server returned an empty response for chunk " +
-              (index + 1)), false);
-            return;
-          }
-
-          settled = true;
-          clearTimer();
-          clearActive();
-
-          if (contentType && contentType.toLowerCase().indexOf("audio/") !== 0) {
-            self._log("WARNING | unexpected Content-Type: " + contentType);
-          }
-
-          var blob = new Blob([buffer], {type: contentType || "audio/mpeg"});
-          self._chunkBlobs[index] = blob;
-          resolve(blob);
-        }
-
-        function rejectHttp(status, statusText, contentType, buffer, elapsed) {
-          self._log("HTTP | chunk " + (index + 1) + " | " +
-            status + " " + (statusText || "") + " | attempt " + (attempt + 1));
-          var detail = decodeErrorBody(buffer);
-          if (detail) self._log("SERVER ERROR | " + detail);
-          var message = "HTTP " + status +
-            (statusText ? " " + statusText : "") +
-            (detail ? " | " + detail : "");
-          fail(new Error(message), status === 429 || status >= 500);
-        }
-
-        timeoutId = window.setTimeout(function() {
-          try {
-            if (controller) controller.abort();
-            else if (xhr) xhr.abort();
-          } catch (e) {}
-          fail(new Error("Timeout on chunk " + (index + 1)), true);
-        }, 120000);
-
-        if (fetchFunction) {
-          try {
-            var AbortControllerClass = null;
-            try {
-              if (typeof window.AbortController === "function") {
-                AbortControllerClass = window.AbortController;
-              }
-            } catch (e3) {}
-            if (!AbortControllerClass) {
-              try {
-                if (typeof AbortController === "function") {
-                  AbortControllerClass = AbortController;
-                }
-              } catch (e4) {}
-            }
-            if (AbortControllerClass) controller = new AbortControllerClass();
-
-            var requestOptions = {
-              method: "POST",
-              headers: {"Content-Type": "application/json"},
-              body: payload
-            };
-            if (controller) requestOptions.signal = controller.signal;
-
-            var fetchResult = fetchFunction.call(window, self.ENDPOINT, requestOptions);
-            Promise.resolve(fetchResult).then(function(response) {
-              if (!response || typeof response.arrayBuffer !== "function") {
-                throw new Error("Fetch API returned an invalid response.");
-              }
-              return response.arrayBuffer().then(function(buffer) {
-                if (settled) return;
-                var elapsed = Date.now() - attemptStarted;
-                var status = response.status || 0;
-                var statusText = response.statusText || "";
-                var contentType = "";
-                try {
-                  contentType = response.headers && response.headers.get ?
-                    (response.headers.get("Content-Type") || "") : "";
-                } catch (e5) {}
-
-                if (status < 200 || status >= 300) {
-                  rejectHttp(status, statusText, contentType, buffer, elapsed);
-                  return;
-                }
-
-                self._log("HTTP | chunk " + (index + 1) + " | " +
-                  status + " " + statusText + " | attempt " + (attempt + 1));
-                acceptAudio(buffer, contentType, elapsed);
-              });
-            }).catch(function(err) {
-              if (settled) return;
-              if (token !== self._runToken) {
-                settled = true;
-                clearTimer();
-                clearActive();
-                reject(new Error("Cancelled"));
-                return;
-              }
-              fail(err, true);
-            });
-          } catch (fetchError) {
-            fail(fetchError, true);
-          }
-          return;
-        }
-
-        // Compatibility fallback for older Goanna builds without Fetch API.
-        try {
-          xhr = new XMLHttpRequest();
-          activeHandle.abort = function() {
-            try { if (timeoutId !== null) window.clearTimeout(timeoutId); } catch (e) {}
-            try { xhr.abort(); } catch (e2) {}
-          };
-          xhr.open("POST", self.ENDPOINT, true);
-          xhr.responseType = "arraybuffer";
-          xhr.timeout = 120000;
-          xhr.setRequestHeader("Content-Type", "application/json");
-
-          xhr.onload = function() {
-            if (settled) return;
-            var elapsed = Date.now() - attemptStarted;
-            var contentType = "";
-            try { contentType = xhr.getResponseHeader("Content-Type") || ""; } catch (e) {}
-            var buffer = xhr.response || new ArrayBuffer(0);
-            if (xhr.status < 200 || xhr.status >= 300) {
-              rejectHttp(xhr.status, xhr.statusText, contentType, buffer, elapsed);
-              return;
-            }
-            self._log("HTTP | chunk " + (index + 1) + " | " +
-              xhr.status + " " + xhr.statusText + " | attempt " + (attempt + 1));
-            acceptAudio(buffer, contentType, elapsed);
-          };
-          xhr.onerror = function() {
-            fail(new Error("Network or CORS error on chunk " +
-              (index + 1)), true);
-          };
-          xhr.ontimeout = function() {
-            fail(new Error("Timeout on chunk " + (index + 1)), true);
-          };
-          xhr.onabort = function() {
-            if (token !== self._runToken) fail(new Error("Cancelled"), false);
-            else fail(new Error("Request cancelled"), false);
-          };
-          xhr.send(payload);
-        } catch (xhrError) {
-          fail(xhrError, true);
-        }
-      }
-
-      send(0);
+    this._chunkPromises[index] = request.promise.then(function(blob) {
+      if (token !== self._runToken) throw new Error("Cancelled");
+      self._chunkBlobs[index] = blob;
+      return blob;
     });
-
     return this._chunkPromises[index];
   },
 
@@ -1382,7 +1105,7 @@ var MoonVoice = {
 
   _fallbackFrom: function(index, error, token) {
     if (token !== this._runToken || !this._running) return;
-    this._log("EDGE TTS ERROR | " + (error && error.message ? error.message : error));
+    this._log("DIRECT EDGE TTS ERROR | " + (error && error.message ? error.message : error));
     if (!this._getBoolPref("fallback", true)) { this._failQueue(error, token); return; }
     var contentWindow = this._contentWindow;
     if (!contentWindow) {
@@ -1402,6 +1125,7 @@ var MoonVoice = {
     if (!synth || !Utterance) { this._failQueue(new Error("Edge TTS is unavailable and Web Speech API is not available in this tab."), token); return; }
 
     this._abortRequests(index);
+    try { MoonVoiceEdgeTTS.closeAllSessions(this, "Switching to Web Speech API fallback"); } catch (sessionCloseError) {}
     try { this._audio.pause(); this._audio.removeAttribute("src"); this._audio.load(); } catch (e3) {}
     this._revokeObjectURL();
     this._engine = "webspeech";
@@ -1425,7 +1149,7 @@ var MoonVoice = {
     var utterance;
     try {
       utterance = new Utterance(this._chunks[this._fallbackIndex]);
-      utterance.lang = this._voice ? this._voice.shortName.split("-").slice(0,2).join("-") : (this._pageLang || "en-US");
+      utterance.lang = this._voice ? MoonVoiceEdgeTTS._voiceParts(this._voice).locale : (this._pageLang || "en-US");
       utterance.rate = Math.max(0.5, Math.min(2.0, Math.pow(2, this._getIntPref("rate",0) / 50)));
       utterance.pitch = Math.max(0.5, Math.min(2.0, Math.pow(2, this._getIntPref("pitch",0) / 50)));
       utterance.volume = Math.max(0, Math.min(1, 1 + this._getIntPref("volume",0) / 100));
@@ -1454,6 +1178,7 @@ var MoonVoice = {
 
   _finishQueue: function(token) {
     if (token !== this._runToken) return;
+    try { MoonVoiceEdgeTTS.closeAllSessions(this, "Queue complete"); } catch (sessionCloseError) {}
     this._running = false;
     this._paused = false;
     this._waitingBlob = null;
@@ -1470,7 +1195,7 @@ var MoonVoice = {
     this._contentWindow = null;
     this._fallbackWaiting = false;
     this._synth = null;
-    this._engine = "edge";
+    this._engine = "direct-edge";
     this._fallbackIndex = -1;
     this._setState("stopped", "complete");
   },
@@ -1481,6 +1206,7 @@ var MoonVoice = {
     this._paused = false;
     this._detachSourceLifecycleListeners();
     this._abortRequests(-1);
+    try { MoonVoiceEdgeTTS.closeAllSessions(this, "Queue failed"); } catch (sessionCloseError) {}
     this._cleanupAudio();
     try { if (this._synth) this._synth.cancel(); } catch (e) {}
     this._synth = null;
@@ -1520,11 +1246,12 @@ var MoonVoice = {
     this._waitingBlob = null;
     this._detachSourceLifecycleListeners();
     this._abortRequests(-1);
+    try { MoonVoiceEdgeTTS.closeAllSessions(this, "Reading stopped"); } catch (sessionCloseError) {}
     this._cleanupAudio();
     try { if (this._synth) this._synth.cancel(); } catch (e) {}
     this._synth = null;
     this._contentWindow = null;
-    this._engine = "edge";
+    this._engine = "direct-edge";
     this._chunks = [];
     this._chunkPromises = [];
     this._chunkBlobs = [];

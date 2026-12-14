@@ -4,6 +4,7 @@
          xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul">
   <script type="application/javascript" src="chrome://moonvoice/content/locale.js"/>
   <script type="application/javascript" src="chrome://moonvoice/content/voices.js"/>
+  <script type="application/javascript" src="chrome://moonvoice/content/edge-tts.js"/>
   <script type="application/javascript" src="chrome://moonvoice/content/moonvoice.js"/>
   <script type="application/javascript" src="chrome://moonvoice/content/popup-preferences.js"/>
 
@@ -91,7 +92,7 @@
         <description id="moonvoice-pref-lazy"
                      style="width: 320px; white-space: pre-wrap; color: Gray;">Language and voice lists load when their menus are opened.</description>
         <description id="moonvoice-pref-privacy"
-                     style="width: 320px; white-space: pre-wrap; color: Gray;">Edge TTS sends text to tts.webextools.com. Avoid sensitive content.</description>
+                     style="width: 320px; white-space: pre-wrap; color: Gray;">Text is sent directly to Microsoft Edge TTS. Avoid sensitive content.</description>
         <description id="moonvoice-pref-next"
                      style="width: 320px; white-space: pre-wrap; margin-top: 6px;">More synthesis options will be added in a later version.</description>
         <hbox class="pref-button-row" pack="end" align="center"
